@@ -1,0 +1,130 @@
+{
+  "name": "AI Email Auto-Responder",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Read Email",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 1,
+      "position": [0, 300],
+      "credentials": {
+        "imap": {
+          "id": "1",
+          "name": "IMAP Credentials"
+        }
+      },
+      "parameters": {
+        "criteria": "UNSEEN",
+        "folder": "INBOX",
+        "options": {}
+      }
+    },
+    {
+      "id": "2",
+      "name": "Not From Self",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [280, 300],
+      "parameters": {
+        "conditions": {
+          "number": [],
+          "string": [
+            {
+              "value1": "={{ $json.from.address }}",
+              "operation": "notEqual",
+              "value2": "={{ $env.EMAIL_SMTP_USER }}"
+            },
+            {
+              "value1": "={{ $json.subject }}",
+              "operation": "notStartsWith",
+              "value2": "Re: AI Auto-Reply:"
+            }
+          ],
+          "boolean": []
+        },
+        "combinator": "and",
+        "options": {}
+      }
+    },
+    {
+      "id": "3",
+      "name": "Ask Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 2,
+      "position": [560, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/generate",
+        "authentication": "none",
+        "sendBody": true,
+        "bodyContentType": "json",
+        "jsonBody": "{\n  \"model\": \"llama3:8b\",\n  \"stream\": false,\n  \"prompt\": \"You are a professional email assistant. A new email has arrived.\\n\\nFrom: {{ $json.from.address }}\\nSubject: {{ $json.subject }}\\nBody:\\n{{ $json.text }}\\n\\nWrite a helpful, concise reply addressing the email content. Provide only the reply body, no greeting or signature.\"\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "4",
+      "name": "Send Reply",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [840, 300],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP Credentials"
+        }
+      },
+      "parameters": {
+        "fromEmail": "={{ $env.EMAIL_SMTP_USER }}",
+        "to": "={{ $json.from.address }}",
+        "subject": "=Re: {{ $json.subject }}",
+        "text": "={{ $node[\"Ask Ollama\"].json.response }}",
+        "options": {
+          "messageId": "={{ $json.messageId }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Read Email": {
+      "main": [
+        [
+          {
+            "node": "Not From Self",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not From Self": {
+      "main": [
+        [
+          {
+            "node": "Ask Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Ask Ollama": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "pinData": {}
+}

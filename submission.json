@@ -1,0 +1,16 @@
+{
+  "emailCredentials": {
+    "imap": {
+      "host": "your-imap-host.com",
+      "port": 993,
+      "user": "your-email@example.com",
+      "password": "your-app-password"
+    },
+    "smtp": {
+      "host": "your-smtp-host.com",
+      "port": 465,
+      "user": "your-email@example.com",
+      "password": "your-app-password"
+    }
+  }
+}
